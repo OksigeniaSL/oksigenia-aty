@@ -14,6 +14,7 @@
 
 import { CorePlatform } from '@services/platform';
 import { CoreMimetype } from '@static/mimetype';
+import { atyMediaNeedsJsPlayer } from '@static/aty-media';
 
 /**
  * Static class with helper functions for media.
@@ -90,7 +91,8 @@ export class CoreMedia {
 
         const sources = CoreMedia.getMediaSources(mediaElement);
 
-        return sources.some(source => CoreMedia.sourceUsesJavascriptPlayer(source));
+        // Oksigenia Aty: only when no source plays natively; a webm next to an mp4 left the video as an empty box.
+        return atyMediaNeedsJsPlayer(sources, source => CoreMedia.sourceUsesJavascriptPlayer(source));
     }
 
     /**

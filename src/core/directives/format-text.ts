@@ -31,6 +31,7 @@ import {
 import { CoreSites } from '@services/sites';
 import { CoreIframe } from '@static/iframe';
 import { atyHttpsUrl } from '@static/aty-https';
+import { atyDropSiteSrcsets } from '@static/aty-media';
 import { CoreText } from '@static/text';
 import { CoreErrorHelper } from '@services/error-helper';
 import { CoreSite } from '@classes/sites/site';
@@ -700,6 +701,9 @@ export class CoreFormatTextDirective implements OnDestroy, AsyncDirective {
         this.treatAlternativeContentElements(div);
 
         const site = await this.getSite();
+
+        // Oksigenia Aty: an image of the site with a srcset would load without the app's key and show broken.
+        atyDropSiteSrcsets(div, (url) => site ? site.containsUrl(url) : CoreUrl.isPluginFileUrl(url));
 
         const images = Array.from(div.querySelectorAll('img'));
         const anchors = Array.from(div.querySelectorAll('a'));
