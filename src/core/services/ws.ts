@@ -54,8 +54,11 @@ import { CoreUserNullSupportConfig } from '@features/user/classes/support/null-s
 export class CoreWSProvider {
 
     // WS constants.
-    static readonly WS_TIMEOUT = 30000; // Timeout when not in WiFi.
-    static readonly WS_TIMEOUT_WIFI = 30000; // Timeout when in WiFi.
+    // Oksigenia Aty: the timeout covers the whole call, download included. With 30 s, a big course page (100 KB
+    // compressed) on weak mobile data, around 4 KB/s, failed with «Timeout has occurred» while it was still arriving.
+    // On a VPN the phone may not report itself as cellular, so the WiFi timeout is raised too.
+    static readonly WS_TIMEOUT = 120000; // Timeout when not in WiFi.
+    static readonly WS_TIMEOUT_WIFI = 60000; // Timeout when in WiFi.
 
     protected logger: CoreLogger;
     protected mimeTypeCache: { [url: string]: string | null } = {}; // A "cache" to store file mimetypes to decrease HEAD requests.
