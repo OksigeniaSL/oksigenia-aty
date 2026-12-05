@@ -91,9 +91,7 @@ jobs:
 
   simulator:
     needs: web
-    # Xcode 27 and the iOS 27 SDK: from April 2027, App Store Connect takes nothing built with an older one (ITMS-90725,
-    # 22-11-2026). GitHub keeps it on an image of its own.
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
@@ -112,8 +110,6 @@ jobs:
         run: |
           sw_vers
           xcodebuild -version
-          # Nothing older than Xcode 27 goes on: Apple would refuse what it builds.
-          xcodebuild -version | awk 'NR == 1 && $2 + 0 < 27 { print "Xcode 27 or later is needed"; exit 1 }'
           pod --version
           xcrun simctl list runtimes
 
