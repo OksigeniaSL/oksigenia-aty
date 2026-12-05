@@ -41,6 +41,8 @@ import { CorePromiseUtils } from '@static/promise-utils';
 import { CoreWS } from '@services/ws';
 import { CoreEvents } from '@static/events';
 import { CoreLogger } from '@static/logger';
+import { CoreSubscriptions } from '@static/subscriptions';
+import { CorePlatform } from '@services/platform';
 import { CoreSitePluginsAssignFeedbackHandler } from '../classes/handlers/assign-feedback-handler';
 import { CoreSitePluginsAssignSubmissionHandler } from '../classes/handlers/assign-submission-handler';
 import { CoreSitePluginsBlockHandler } from '../classes/handlers/block-handler';
@@ -105,6 +107,7 @@ import { CoreSitePluginsBaseHandler } from '../classes/handlers/base-handler';
 export class CoreSitePluginsInitService {
 
     protected logger = CoreLogger.getInstance('CoreSitePluginsInit');
+    protected stylesToRetry = new Set<string>(); // Aty: handlers whose current CSS waits for the app to come back.
     protected courseRestrictHandlers: Record<string, {
         plugin: CoreSitePluginsPlugin;
         handlerName: string;
@@ -181,20 +184,23 @@ export class CoreSitePluginsInitService {
         const uniqueName = CoreSitePlugins.getHandlerUniqueName(plugin, handlerName);
         const componentId = `${uniqueName}#main`;
 
-        // Remove the CSS files for this handler that aren't used anymore. Don't block the call for this.
+        // Aty: the CSS files of this handler that aren't used anymore go once the current one is downloaded, not before:
+        // if it cannot be downloaded (the site is installing something and answers 503), the previous one is used, and
+        // the handler is not left without styles until the plugins are loaded again (seen with Meals, 22-11-2026).
         const files = await CorePromiseUtils.ignoreErrors(
             CoreFilepool.getFilesByComponent(site.getId(), CORE_SITE_PLUGINS_COMPONENT, componentId),
         );
-
-        files?.forEach((file) => {
-            if (file.url !== url) {
-                // It's not the current file, delete it.
+        const others = (files ?? []).filter((file) => file.url !== url);
+        const removeOthers = (): void => {
+            others.forEach((file) => {
                 CorePromiseUtils.ignoreErrors(CoreFilepool.removeFileByUrl(site.getId(), file.url));
-            }
-        });
+            });
+        };
 
         if (!url) {
             // No styles.
+            removeOthers();
+
             return '';
         }
 
@@ -204,21 +210,93 @@ export class CoreSitePluginsInitService {
         }
 
         // Download the file if not downloaded or the version changed.
-        const path = await CoreFilepool.downloadUrl(
-            site.getId(),
-            url,
-            false,
-            CORE_SITE_PLUGINS_COMPONENT,
-            componentId,
-            0,
-            undefined,
-            undefined,
-            undefined,
-            handlerSchema.styles?.version,
-        );
+        let path: string;
+        try {
+            path = await CoreFilepool.downloadUrl(
+                site.getId(),
+                url,
+                false,
+                CORE_SITE_PLUGINS_COMPONENT,
+                componentId,
+                0,
+                undefined,
+                undefined,
+                undefined,
+                handlerSchema.styles?.version,
+            );
+        } catch (error) {
+            // Aty: the previous styles meanwhile, and another try when the app comes back to the foreground.
+            const previous = await this.previousStyles(site.getId(), others);
+            this.retryStyles(plugin, handlerName, handlerSchema, site.getId());
+            if (previous === undefined) {
+                throw error;
+            }
+
+            return previous;
+        }
+
+        removeOthers();
 
         // File is downloaded, get the contents.
         return CoreWS.getText(path);
+    }
+
+    /**
+     * Aty: the contents of the most recent CSS file of a handler already downloaded, if any.
+     *
+     * @param siteId Site ID.
+     * @param files The handler's files other than the current one.
+     * @returns The CSS code, or undefined when there is none or it cannot be read.
+     */
+    protected async previousStyles(siteId: string, files: { url: string; downloadTime: number }[]): Promise<string | undefined> {
+        const latest = [...files].sort((a, b) => b.downloadTime - a.downloadTime)[0];
+        if (!latest) {
+            return;
+        }
+
+        try {
+            return await CoreWS.getText(await CoreFilepool.getInternalUrlByUrl(siteId, latest.url));
+        } catch {
+            return;
+        }
+    }
+
+    /**
+     * Aty: try again to download the styles of a handler whose current CSS could not be downloaded, when the app comes back
+     * to the foreground, and put them in place of the ones it has. Once per handler at a time; a new failure waits for the
+     * next time.
+     *
+     * @param plugin Data of the plugin.
+     * @param handlerName Name of the handler in the plugin.
+     * @param handlerSchema Data about the handler.
+     * @param siteId Site ID.
+     */
+    protected retryStyles(
+        plugin: CoreSitePluginsPlugin,
+        handlerName: string,
+        handlerSchema: CoreSitePluginsHandlerData,
+        siteId: string,
+    ): void {
+        const uniqueName = CoreSitePlugins.getHandlerUniqueName(plugin, handlerName);
+        if (this.stylesToRetry.has(uniqueName)) {
+            return;
+        }
+        this.stylesToRetry.add(uniqueName);
+
+        CoreSubscriptions.once(CorePlatform.resume, async () => {
+            this.stylesToRetry.delete(uniqueName);
+            if (CoreSites.getCurrentSiteId() !== siteId) {
+                return;
+            }
+
+            const cssCode = await CorePromiseUtils.ignoreErrors(this.downloadStyles(plugin, handlerName, handlerSchema, siteId));
+            if (!cssCode || !handlerSchema.styles?.url) {
+                return;
+            }
+
+            document.getElementById(`siteplugin-${uniqueName}`)?.remove();
+            this.loadStyles(plugin, handlerName, handlerSchema.styles.url, cssCode, handlerSchema.styles.version, siteId);
+        });
     }
 
     /**
