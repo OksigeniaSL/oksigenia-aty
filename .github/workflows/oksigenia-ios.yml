@@ -159,8 +159,11 @@ jobs:
       - name: Build for the simulator
         id: build
         run: |
+          # Xcode 27 builds nothing below iOS 15: the pods and CordovaLib still say 9 to 11, so every target takes the
+          # app's own (config.xml, deployment-target).
           cordova build ios --emulator --debug --no-telemetry --verbose \
-            "--buildFlag=-destination platform=iOS Simulator,id=$UDID" --buildFlag=-IDEBuildingContinueBuildingAfterErrors=YES > dist/build.log 2>&1 || {
+            "--buildFlag=-destination platform=iOS Simulator,id=$UDID" --buildFlag=-IDEBuildingContinueBuildingAfterErrors=YES \
+            --buildFlag=IPHONEOS_DEPLOYMENT_TARGET=15.0 > dist/build.log 2>&1 || {
             grep -E ' error: |fatal error|BUILD FAILED' dist/build.log | sort -u | cut -c1-300 | head -60
             tail -30 dist/build.log | cut -c1-300
             exit 1
