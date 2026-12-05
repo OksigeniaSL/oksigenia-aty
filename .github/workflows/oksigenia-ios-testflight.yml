@@ -204,10 +204,7 @@ jobs:
             "packageType": "app-store-connect"
           }}}
           EOF
-          # Xcode 27 builds nothing below iOS 15: the pods and CordovaLib still say 9 to 11, so every target takes the
-          # app's own (config.xml, deployment-target).
-          cordova build ios --device --release --buildConfig=build.json --no-telemetry --verbose \
-            --buildFlag=IPHONEOS_DEPLOYMENT_TARGET=15.0 > dist/build.log 2>&1 || {
+          cordova build ios --device --release --buildConfig=build.json --no-telemetry --verbose > dist/build.log 2>&1 || {
             grep -E ' error: |fatal error|BUILD FAILED|ARCHIVE FAILED|EXPORT FAILED|No profile|No signing certificate|doesn.t match' dist/build.log | sort -u | cut -c1-300 | head -60 || true
             tail -40 dist/build.log | cut -c1-300 || true
             exit 1
