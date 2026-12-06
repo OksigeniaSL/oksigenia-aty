@@ -1,0 +1,35 @@
+// Oksigenia Aty: the light tile of a notice's mark, light also on the dark theme, as the logos of the home are.
+:host {
+    display: block;
+    flex: none;
+}
+
+.aty-logo {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    background: #f1efea;
+    color: #3b4250;
+
+    img {
+        width: 30px;
+        height: 30px;
+        object-fit: contain;
+    }
+
+    core-mod-icon {
+        --module-icon-size: 30px;
+        --module-icon-padding: 0px;
+        --module-icon-radius: 6px;
+    }
+
+    ion-icon {
+        font-size: 22px;
+    }
+}
+
+:host-context(html.dark) .aty-logo {
+    background: #dededa;
+}

@@ -429,5 +429,17 @@
     "core.aty.child": "Tu hijo",
     "core.aty.confirmdeleteaccount": "¿De verdad quieres quitar de este móvil la cuenta de {{fullname}} en {{sitename}}? La cuenta sigue en el centro: puedes volver a entrar cuando quieras.",
     "core.aty.removeaccount": "Quitar",
-    "core.login.sitebadgedescription": "Avisos sin leer: {{count}}."
+    "core.login.sitebadgedescription": "Avisos sin leer: {{count}}.",
+    "addon.notifications.atyalsounread": "También sin leer, del mismo tipo:",
+    "addon.notifications.atyasks": "Te piden algo",
+    "addon.notifications.atyforknowing": "Para que lo sepas",
+    "addon.notifications.atyforknowingnote": "No suman en la campana.",
+    "addon.notifications.atyinbrowser": "Se abre en el navegador.",
+    "addon.notifications.atykeepunread": "Dejar sin leer",
+    "addon.notifications.atykeptunread": "Queda sin leer.",
+    "addon.notifications.atymarkallread": "Marcar todo como leído",
+    "addon.notifications.atyopen": "Abrir la página",
+    "addon.notifications.atytoday": "hoy, {{$a}}",
+    "addon.notifications.atyyesterday": "ayer, {{$a}}",
+    "addon.notifications.atyyesterdayshort": "Ayer"
 }

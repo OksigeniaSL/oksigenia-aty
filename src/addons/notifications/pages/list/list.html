@@ -30,65 +30,156 @@
                 </core-alert-card>
             }
 
-            <ion-item *ngFor="let notification of notifications.items" class="ion-text-wrap addon-notification-item"
-                [attr.aria-current]="notifications.getItemAriaCurrent(notification)" (click)="notifications.select(notification)" button
-                [detail]="false" lines="full">
+            <!-- Oksigenia Aty: on a site that says which notices ask something, the list in two (Enrique chose it, 6 December
+                 2026): what asks something, each kind in a card with the button to where it is done, and below what is only
+                 for knowing. -->
+            @if (atyNotices) {
+                @if (canMarkAllNotificationsAsRead) {
+                    <div class="aty-allread">
+                        <ion-button fill="clear" color="primary" [disabled]="loadingMarkAllNotificationsAsRead"
+                            (click)="markAllNotificationsAsRead()">
+                            {{ 'addon.notifications.atymarkallread' | translate }}
+                        </ion-button>
+                    </div>
+                }
 
-                @if (notification.useridfrom > 0) {
-                    <core-user-avatar [user]="notification" slot="start" [profileUrl]="notification.profileimageurlfrom"
-                        [fullname]="notification.userfromfullname" [userId]="notification.useridfrom">
-                        @if (notification.iconurl) {
-                            <div class="core-avatar-extra-img">
-                                <!-- Oksigenia Aty: an activity's notice wears the app's own icon for that activity. -->
-                                @if (notification.component?.startsWith('mod_')) {
-                                    <core-mod-icon class="aty-mod-badge" [modname]="notification.component?.substring(4)"
-                                        [showAlt]="false" />
+                @if (atyNotices.groups.length) {
+                    <h2 class="aty-section">{{ 'addon.notifications.atyasks' | translate }}</h2>
+                    @for (group of atyNotices.groups; track group.component + '/' + group.eventtype) {
+                        <article class="aty-askcard">
+                            <button type="button" class="aty-askhead" (click)="openGroupNotice(group)">
+                                <addon-notifications-aty-logo [logo]="group.logo" [component]="group.component"
+                                    [eventtype]="group.eventtype" />
+                                <span class="aty-text">
+                                    <b><core-format-text [text]="group.headline" contextLevel="system" [contextInstanceId]="0"
+                                        [wsNotFiltered]="true" /></b>
+                                    <small>{{ group.service }}, {{ when(group.timecreated) }}</small>
+                                </span>
+                                <span class="aty-dot" aria-hidden="true"></span>
+                            </button>
+                            @if (group.places.length === 1) {
+                                <button type="button" class="aty-action" (click)="goTo(group.places[0])">
+                                    <span>{{ placeLabel(group.places[0]) }}</span>
+                                    <ion-icon name="fas-chevron-right" aria-hidden="true" />
+                                </button>
+                            } @else {
+                                <ul class="aty-places">
+                                    @for (place of group.places; track place.url) {
+                                        <li>
+                                            <button type="button" (click)="goTo(place)">
+                                                <span class="aty-text">
+                                                    <b><core-format-text [text]="place.subject" contextLevel="system"
+                                                        [contextInstanceId]="0" [wsNotFiltered]="true" /></b>
+                                                    <small>{{ when(place.timecreated) }}</small>
+                                                </span>
+                                                <ion-icon name="fas-chevron-right" aria-hidden="true" />
+                                            </button>
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                        </article>
+                    }
+                }
+
+                @if (forKnowing.length) {
+                    <h2 class="aty-section">
+                        {{ 'addon.notifications.atyforknowing' | translate }}
+                        <small>{{ 'addon.notifications.atyforknowingnote' | translate }}</small>
+                    </h2>
+                    <ul class="aty-list">
+                        @for (notification of forKnowing; track notification.id) {
+                            <li [class.aty-read]="!!notification.timeread">
+                                <button type="button" [attr.aria-current]="notifications.getItemAriaCurrent(notification)"
+                                    (click)="notifications.select(notification)">
+                                    @if (notification.useridfrom > 0) {
+                                        <core-user-avatar [user]="notification" [profileUrl]="notification.profileimageurlfrom"
+                                            [fullname]="notification.userfromfullname" [userId]="notification.useridfrom"
+                                            [linkProfile]="false" />
+                                    } @else {
+                                        <addon-notifications-aty-logo [logo]="kindOf(notification)?.logo"
+                                            [component]="notification.component" [eventtype]="notification.eventtype" />
+                                    }
+                                    <span class="aty-text">
+                                        <b [attr.aria-label]="notification.timeread ? notification.subject
+                                            : 'addon.notifications.unreadnotification' | translate: {$a: notification.subject}">
+                                            <core-format-text [text]="notification.subject" contextLevel="system"
+                                                [contextInstanceId]="0" [wsNotFiltered]="true" />
+                                        </b>
+                                        <small>{{ notification.useridfrom > 0 ? notification.userfromfullname
+                                            : (kindOf(notification)?.service ?? '') }}</small>
+                                    </span>
+                                    <span class="aty-time">{{ whenShort(notification.timecreated) }}</span>
+                                </button>
+                            </li>
+                        }
+                    </ul>
+                }
+
+                @if (!atyNotices.groups.length && !forKnowing.length && notifications.loaded) {
+                    <core-empty-box icon="far-bell" [message]="'addon.notifications.therearentnotificationsyet' | translate" />
+                }
+            } @else {
+                <ion-item *ngFor="let notification of notifications.items" class="ion-text-wrap addon-notification-item"
+                    [attr.aria-current]="notifications.getItemAriaCurrent(notification)" (click)="notifications.select(notification)" button
+                    [detail]="false" lines="full">
+
+                    @if (notification.useridfrom > 0) {
+                        <core-user-avatar [user]="notification" slot="start" [profileUrl]="notification.profileimageurlfrom"
+                            [fullname]="notification.userfromfullname" [userId]="notification.useridfrom">
+                            @if (notification.iconurl) {
+                                <div class="core-avatar-extra-img">
+                                    <!-- Oksigenia Aty: an activity's notice wears the app's own icon for that activity. -->
+                                    @if (notification.component?.startsWith('mod_')) {
+                                        <core-mod-icon class="aty-mod-badge" [modname]="notification.component?.substring(4)"
+                                            [showAlt]="false" />
+                                    } @else {
+                                        <img [url]="notification.iconurl" alt="" role="presentation" core-external-content>
+                                    }
+                                </div>
+                            }
+                        </core-user-avatar>
+                    } @else {
+
+                        @if (notification.imgUrl) {
+                            <img class="core-notification-img" [url]="notification.imgUrl" core-external-content alt="" role="presentation"
+                                slot="start">
+                        } @else {
+                            <div class="core-notification-icon" slot="start">
+                                @if (notification.iconurl) {
+                                    <img [url]="notification.iconurl" core-external-content alt="" role="presentation">
                                 } @else {
-                                    <img [url]="notification.iconurl" alt="" role="presentation" core-external-content>
+                                    <ion-icon name="fas-bell" aria-hidden="true" />
                                 }
                             </div>
                         }
-                    </core-user-avatar>
-                } @else {
 
-                    @if (notification.imgUrl) {
-                        <img class="core-notification-img" [url]="notification.imgUrl" core-external-content alt="" role="presentation"
-                            slot="start">
-                    } @else {
-                        <div class="core-notification-icon" slot="start">
-                            @if (notification.iconurl) {
-                                <img [url]="notification.iconurl" core-external-content alt="" role="presentation">
-                            } @else {
-                                <ion-icon name="fas-bell" aria-hidden="true" />
-                            }
-                        </div>
                     }
 
-                }
+                    <ion-label>
+                        <p class="item-heading" [attr.aria-label]="
+                                notification.timeread
+                                ? notification.subject
+                                : 'addon.notifications.unreadnotification' | translate: {$a: notification.subject}">
+                            <core-format-text [text]="notification.subject" contextLevel="system" [contextInstanceId]="0"
+                                [wsNotFiltered]="true" />
+                        </p>
+                        <p>{{ notification.timecreated | coreTimeAgo }}@if (notification.useridfrom > 0) {
+                                · {{
+                                notification.userfromfullname }}
+                            }
+                        </p>
+                    </ion-label>
+                    @if (!notification.timeread) {
+                        <ion-note slot="end">
+                            <ion-icon name="fas-circle" color="primary" aria-hidden="true" />
+                        </ion-note>
+                    }
+                </ion-item>
 
-                <ion-label>
-                    <p class="item-heading" [attr.aria-label]="
-                            notification.timeread
-                            ? notification.subject
-                            : 'addon.notifications.unreadnotification' | translate: {$a: notification.subject}">
-                        <core-format-text [text]="notification.subject" contextLevel="system" [contextInstanceId]="0"
-                            [wsNotFiltered]="true" />
-                    </p>
-                    <p>{{ notification.timecreated | coreTimeAgo }}@if (notification.useridfrom > 0) {
-                            · {{
-                            notification.userfromfullname }}
-                        }
-                    </p>
-                </ion-label>
-                @if (!notification.timeread) {
-                    <ion-note slot="end">
-                        <ion-icon name="fas-circle" color="primary" aria-hidden="true" />
-                    </ion-note>
+                @if (!notifications || notifications.empty) {
+                    <core-empty-box icon="far-bell" [message]="'addon.notifications.therearentnotificationsyet' | translate" />
                 }
-            </ion-item>
-
-            @if (!notifications || notifications.empty) {
-                <core-empty-box icon="far-bell" [message]="'addon.notifications.therearentnotificationsyet' | translate" />
             }
             <core-infinite-loading [enabled]="notifications.loaded && !notifications.completed" (action)="fetchMoreNotifications($event)"
                 [error]="fetchMoreNotificationsFailed" />
@@ -96,7 +187,7 @@
 
 
         <div class="mark-all-as-read" slot="fixed" collapsible-footer appearOnBottom>
-            @if (notifications.loaded && canMarkAllNotificationsAsRead) {
+            @if (notifications.loaded && canMarkAllNotificationsAsRead && !atyNotices) {
                 <ion-chip [disabled]="loadingMarkAllNotificationsAsRead" color="info" class="clickable fab-chip"
                     (click)="markAllNotificationsAsRead()">
                     @if (!loadingMarkAllNotificationsAsRead) {

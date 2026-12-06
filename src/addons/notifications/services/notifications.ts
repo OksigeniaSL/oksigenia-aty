@@ -108,6 +108,7 @@ export class AddonNotificationsProvider {
             timecreated: Number(notification.date ?? 0),
             timeread: 0,
             component: notification.moodlecomponent,
+            eventtype: notification.name, // Oksigenia Aty: its kind, to say its service and whether it asks something.
             customdata: notification.customdata ? JSON.stringify(notification.customdata) : undefined,
         };
 

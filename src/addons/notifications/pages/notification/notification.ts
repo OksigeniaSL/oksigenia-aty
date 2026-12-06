@@ -35,6 +35,13 @@ import { CoreAlerts } from '@services/overlays/alerts';
 import { CoreSites } from '@services/sites';
 import { Translate } from '@singletons';
 import { CoreSharedModule } from '@/core/shared.module';
+import {
+    AddonNotificationsAtyKind,
+    AddonNotificationsAtyNotice,
+    AddonNotificationsAtyNotices,
+} from '@addons/notifications/services/aty-notices';
+import { AddonNotificationsAtyLogoComponent } from '@addons/notifications/components/aty-logo/aty-logo';
+import { CoreToasts } from '@services/overlays/toasts';
 
 /**
  * Page to render a notification.
@@ -45,6 +52,7 @@ import { CoreSharedModule } from '@/core/shared.module';
     styleUrls: ['../../notifications.scss', 'notification.scss'],
     imports: [
         CoreSharedModule,
+        AddonNotificationsAtyLogoComponent,
     ],
 })
 export default class AddonNotificationsNotificationPage implements OnInit, OnDestroy {
@@ -53,6 +61,15 @@ export default class AddonNotificationsNotificationPage implements OnInit, OnDes
     notification?: AddonNotificationsNotificationMessageFormatted;
     profileImageUrlFrom?: string; // Avatar of the user who sent the notification.
     loaded = false;
+
+    // Oksigenia Aty: the notice said once and plainly.
+    kind?: AddonNotificationsAtyKind; // Its kind, as the site says it.
+    from = ''; // Who or which service sends it.
+    when = ''; // When, as a person says it.
+    ownWords = ''; // Its text without the title said again nor the words of its link.
+    outside = false; // Whether its button leaves for the phone's browser.
+    others: AddonNotificationsAtyNotice[] = []; // The others of its kind still unread.
+    canKeepUnread = false;
 
     // Actions data.
     actions: CoreContentLinksAction[] = [];
@@ -87,6 +104,7 @@ export default class AddonNotificationsNotificationPage implements OnInit, OnDes
             this.notification = await AddonNotifications.convertPushToMessage(notification);
         }
 
+        await this.loadAty(this.notification);
         await this.loadActions(this.notification);
         AddonNotificationsHelper.markNotificationAsRead(this.notification);
 
@@ -202,9 +220,109 @@ export default class AddonNotificationsNotificationPage implements OnInit, OnDes
                 action: (siteId) => this.openInBrowser(siteId),
                 sites: [CoreSites.getCurrentSiteId()],
             });
+            const url = <string> this.actionsData?.appurl || this.contextUrl;
+            this.outside = !!url && !CoreSites.getCurrentSite()?.containsUrl(url);
         }
 
         this.actions = actions;
+    }
+
+    /**
+     * Oksigenia Aty: who sends it and when, its own words, and the others of its kind, as the site says them.
+     *
+     * @param notification The notice.
+     */
+    protected async loadAty(notification: AddonNotificationsNotificationMessageFormatted): Promise<void> {
+        try {
+            if (await AddonNotificationsAtyNotices.isAvailable()) {
+                const notices = await AddonNotificationsAtyNotices.getNotices();
+                const component = notification.component ?? notification.moodlecomponent;
+                const group = notices.groups.find((group) =>
+                    group.component === component && group.eventtype === notification.eventtype);
+
+                this.kind = AddonNotificationsAtyNotices.kindOf(notices, notification);
+                this.others = group?.notices.filter((other) => other.id !== notification.id) ?? [];
+                this.canKeepUnread = notification.id > 0;
+            }
+        } catch {
+            // Without the site's word, the notice still says itself.
+        }
+
+        this.from = notification.useridfrom > 0 ? notification.userfromfullname : (this.kind?.service ?? '');
+        const when = notification.timecreated > 0 ? AddonNotificationsAtyNotices.when(notification.timecreated) : '';
+        this.when = when.charAt(0).toUpperCase() + when.slice(1);
+        this.ownWords = AddonNotificationsAtyNotices.ownWords(
+            notification.mobiletext ?? '',
+            notification.subject,
+            notification.contexturlname,
+            notification.contexturl,
+        );
+    }
+
+    /**
+     * Oksigenia Aty: what a button says. The first says where it leads with the words its plugin gives the link.
+     *
+     * @param action The action.
+     * @param index Its place among the buttons.
+     * @returns The words.
+     */
+    actionLabel(action: CoreContentLinksAction, index: number): string {
+        if (index === 0 && this.notification?.contexturlname) {
+            return this.notification.contexturlname;
+        }
+
+        return !action.message || action.message === 'core.view'
+            ? Translate.instant('addon.notifications.atyopen')
+            : Translate.instant(action.message);
+    }
+
+    /**
+     * Run a button's action, for the site it is for.
+     *
+     * @param action The action.
+     */
+    runAction(action: CoreContentLinksAction): void {
+        action.action(action.sites?.[0] ?? CoreSites.getCurrentSiteId());
+    }
+
+    /**
+     * Oksigenia Aty: when another of its kind was sent.
+     *
+     * @param timestamp Seconds.
+     * @returns The words.
+     */
+    whenOf(timestamp: number): string {
+        return AddonNotificationsAtyNotices.when(timestamp);
+    }
+
+    /**
+     * Oksigenia Aty: back to unread, to keep it for later, and back to the list.
+     */
+    async keepUnread(): Promise<void> {
+        const notification = this.notification;
+        if (!notification) {
+            return;
+        }
+
+        try {
+            if (!(await AddonNotificationsAtyNotices.markUnread(notification.id))) {
+                return;
+            }
+        } catch (error) {
+            CoreAlerts.showError(error);
+
+            return;
+        }
+
+        const loaded = <AddonNotificationsNotificationMessageFormatted[]> (this.notifications?.getSource().getItems() ?? []);
+        [notification, ...loaded]
+            .filter((item) => item.id === notification.id)
+            .forEach((item) => {
+                item.read = false;
+                item.timeread = 0;
+            });
+        CoreToasts.show({ message: 'addon.notifications.atykeptunread', translateMessage: true });
+        await CoreNavigator.back();
     }
 
     /**

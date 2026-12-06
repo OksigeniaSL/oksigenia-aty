@@ -22,6 +22,7 @@ import { CoreMainMenuHandler, CoreMainMenuPageNavHandlerData } from '@features/m
 import { CorePushNotifications } from '@features/pushnotifications/services/pushnotifications';
 import { CorePushNotificationsDelegate } from '@features/pushnotifications/services/push-delegate';
 import { AddonNotifications } from '../notifications';
+import { AddonNotificationsAtyNotices } from '../aty-notices';
 import { MAIN_MENU_HANDLER_BADGE_UPDATED_EVENT } from '@features/mainmenu/constants';
 import {
     ADDONS_NOTIFICATIONS_COMPONENT_NAME,
@@ -115,7 +116,10 @@ export class AddonNotificationsMainMenuHandlerService implements CoreMainMenuHan
         }
 
         try {
-            const unreadCountData = await AddonNotifications.getUnreadNotificationsCount(undefined, siteId);
+            // Oksigenia Aty: on a site that says which notices ask something, the bell counts only those.
+            const unreadCountData = await AddonNotificationsAtyNotices.isAvailable(siteId)
+                ? { count: await AddonNotificationsAtyNotices.getCount(siteId), hasMore: false }
+                : await AddonNotifications.getUnreadNotificationsCount(undefined, siteId);
 
             this.handlerData.badge = unreadCountData.count > 0
                 ? unreadCountData.count + (unreadCountData.hasMore ? '+' : '')
