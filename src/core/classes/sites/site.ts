@@ -63,7 +63,30 @@ import { CoreAlerts } from '@services/overlays/alerts';
  */
 export class CoreSite extends CoreAuthenticatedSite {
 
-    protected static lastInAppSiteId?: string; // Oksigenia Aty: account that opened the last page in the app's browser.
+    // Oksigenia Aty: the account that opened the last page in the app's browser, kept from one launch to the next. Moodle
+    // gives a site administrator no automatic sign-in from the app (autologinnotallowedtoadmins), so they sign in in that
+    // browser by hand; without this, every launch wiped that session and asked again.
+    protected static readonly LAST_IN_APP_SITE_KEY = 'aty_last_in_app_site';
+
+    protected static get lastInAppSiteId(): string | undefined {
+        try {
+            return window.localStorage.getItem(CoreSite.LAST_IN_APP_SITE_KEY) ?? undefined;
+        } catch {
+            return undefined;
+        }
+    }
+
+    protected static set lastInAppSiteId(siteId: string | undefined) {
+        try {
+            if (siteId) {
+                window.localStorage.setItem(CoreSite.LAST_IN_APP_SITE_KEY, siteId);
+            } else {
+                window.localStorage.removeItem(CoreSite.LAST_IN_APP_SITE_KEY);
+            }
+        } catch {
+            // Without storage, the session is kept only within one launch, as before.
+        }
+    }
 
     id: string;
     config?: CoreSiteConfig;

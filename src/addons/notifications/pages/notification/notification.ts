@@ -194,10 +194,13 @@ export default class AddonNotificationsNotificationPage implements OnInit, OnDes
 
         if (!actions.length) {
             // URL is not supported. Add an action to open it in browser.
+            // Oksigenia Aty: with the site it is for. The template hands the action its first site, and without one the tap
+            // broke there and the button did nothing (seen on the school's site, 6 December 2026).
             actions.push({
                 message: 'core.view',
                 icon: 'fas-eye',
                 action: (siteId) => this.openInBrowser(siteId),
+                sites: [CoreSites.getCurrentSiteId()],
             });
         }
 
@@ -218,7 +221,15 @@ export default class AddonNotificationsNotificationPage implements OnInit, OnDes
 
         const site = await CoreSites.getSite(siteId);
 
-        site.openInBrowserWithAutoLogin(url);
+        // Oksigenia Aty: a page of the site opens inside the app, with the session started, as the doors of the home do;
+        // only an address outside the site goes to the phone's browser.
+        if (site.containsUrl(url)) {
+            await site.openInAppWithAutoLogin(url);
+
+            return;
+        }
+
+        await site.openInBrowserWithAutoLogin(url);
     }
 
     /**
