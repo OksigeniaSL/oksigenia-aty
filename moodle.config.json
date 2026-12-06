@@ -1,8 +1,8 @@
 {
     "app_id": "com.oksigenia.aty",
     "appname": "Oksigenia Aty",
-    "versioncode": 52111,
-    "versionname": "5.2.6",
+    "versioncode": 52112,
+    "versionname": "5.2.7",
     "cache_update_frequency_usually": 420000,
     "cache_update_frequency_often": 1200000,
     "cache_update_frequency_sometimes": 3600000,
